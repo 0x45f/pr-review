@@ -1,14 +1,19 @@
-# Pingboard
+# PR Review
 
-One board for the pull requests you are shepherding through CI. Pin the PRs you care about and each one tells you, in plain words, where it stands and what it needs next — instead of a browser tab per PR. The usual maintainer actions (update branch, run or retry CI, labels, approve, merge) are buttons on the board.
+A static Pingboard dashboard for tracking pull requests, checking CI, and running FlagOS AI reviews. Pin PRs from any GitHub repository, group them by priority, and use the detail pane to review checks, update branches, approve, label, or merge as your GitHub permissions allow.
 
-<img width="1668" height="1027" alt="Screenshot 2026-10-08 at 12 57 06 PM" src="https://github.com/user-attachments/assets/458d4cbf-d81b-4962-937f-36c99a792ed9" />
+[Open the dashboard](https://0x45f.github.io/pr-review/)
 
-It is a static page that talks to the GitHub API from your browser: no server, no build step, no dependencies. It is tuned for [vllm-project/vllm](https://github.com/vllm-project/vllm) and works for any repository.
+## Quick start
+
+1. Open the dashboard or serve it locally using the instructions below.
+2. Connect a GitHub personal access token.
+3. In **Settings → Default repository**, enter the repository you use most often, for example `flagos-ai/FlagGems-vllm`. The initial default is `vllm-project/vllm`.
+4. Use **+ Add PRs** to pin a PR by URL or `owner/repo#number`.
 
 ## What this fork adds
 
-This is a fork of [mgoin/pingboard](https://github.com/mgoin/pingboard), hosted at **https://shen-shanshan.github.io/vllm-maintainer-shepherd-dashboard/**. The rest of this README describes features shared with upstream; this section lists what the fork adds on top.
+This repository builds on [Pingboard](https://github.com/mgoin/pingboard) and the [vLLM maintainer dashboard](https://github.com/shen-shanshan/vllm-maintainer-shepherd-dashboard). It adds a FlagOS review workflow that the static dashboard can dispatch through the GitHub API.
 
 ### Theme picker
 
@@ -27,27 +32,42 @@ Upstream only follows the operating system's light/dark setting. This fork puts 
 
 ### FlagOS AI review generation
 
-In this repository, open **Actions → FlagOS AI Review → Run workflow** and provide the FlagOS repository, PR number and full head SHA. Set `REVIEW_API_KEY` as an Actions secret and `REVIEW_API_URL` (the full HTTPS Chat Completions endpoint) and `REVIEW_MODEL` as Actions variables. Private source repositories also need a read-only `FLAGOS_READ_TOKEN` secret.
+#### 1. Configure GitHub Actions
 
-On the board, set **Settings → AI review workflow repository** to this repository using `owner/name`. Open a FlagOS PR and click **Run AI Review** in the AI Review panel below Latest comments. The GitHub token needs **Actions: write** access to the workflow repository. **Workflow runs** opens GitHub to track progress. Clicking **Run AI Review** before configuration opens Settings.
+In the repository running the workflow, open **Settings → Secrets and variables → Actions**.
 
-Reports are committed to the default branch under `reports/<source-repo>/pr-<number>-review.md`. Add a source in **Settings → AI review reports** for each FlagOS repository:
+| Name | Store as | Value |
+| --- | --- | --- |
+| `REVIEW_API_KEY` | Secret | Key for your model provider |
+| `REVIEW_API_URL` | Variable | Full HTTPS Chat Completions endpoint ending in `/chat/completions` |
+| `REVIEW_MODEL` | Variable | Model ID available to that key |
+| `FLAGOS_READ_TOKEN` | Secret | Optional for public PRs. Required to read private source repositories |
+
+The workflow sends the PR diff, description, selected comments and check results to the configured model provider. Reports are visible to readers of the report repository.
+
+#### 2. Configure the dashboard
+
+In **Settings → AI review workflow repository**, enter `0x45f/pr-review` or your own fork. The dashboard token needs permission to dispatch Actions and read repository contents. For a fine-grained token, those repository permissions are **Actions: write** and **Contents: read**.
+
+Add one line per source repository under **Settings → AI review reports**. For example:
 
 ```text
-FlagOS repo-a | your-user/pr-review | reports/repo-a/pr-{number}-review.md | flagos-ai/repo-a
+FlagGems-vllm AI Review | 0x45f/pr-review | reports/flaggems-vllm/pr-{number}-review.md | flagos-ai/FlagGems-vllm
 ```
 
-A report directory appears after its first successful run. If the board cannot read the repository contents, check the repository name and the token’s **Contents: read** access.
+The directory uses the lowercase source repository name. If you use a fork to run the workflow, use the fork's repository name in the second column.
 
-Generated reports are visible to readers of this GitHub repository. GitHub Pages packages only the board assets.
+#### 3. Run and read a review
+
+1. Open a FlagOS PR and click **Run AI Review** in the **AI Review** panel below **Latest comments**. The button is enabled for open PRs with a loaded head commit. You can also use **Actions → FlagOS AI Review → Run workflow** with the source `repo`, PR number (`pr`), and full `head_sha`.
+2. Open **Workflow runs** to check progress. The [workflow](.github/workflows/ai-review.yml) runs [the review script](scripts/review.py) and commits the Markdown report to the default branch.
+3. After the workflow succeeds, click **Refresh** to load the report. The first successful run creates the source repository's report directory.
+
+A later successful run replaces the same file for that PR. Previous versions are available in Git history. A failed run leaves the existing report in place.
 
 ### AI review reports
 
-Each PR's detail pane gets an **AI Review** panel showing a review report written outside Pingboard. Pingboard is a static page and cannot run an agent, so the workflow is:
-
-1. Run a review skill locally — by default [`vllm-vit-cg-pr-review`](https://github.com/shen-shanshan/vllm-dev-skills/tree/master/skills/vllm-vit-cg-pr-review) (ViT / encoder CUDA graph PRs) or [`vllm-rocm-pr-review`](https://github.com/shen-shanshan/vllm-dev-skills/tree/master/skills/vllm-rocm-pr-review) (ROCm PRs), Claude Code skills that write `outputs/pr-<number>-review.md`.
-2. Push the report to its GitHub repository.
-3. Pingboard lists that directory with your token (once every 10 minutes, REST quota) and matches file names to the PRs on your board.
+The dashboard reads GitHub-hosted Markdown reports, including reports produced by external review skills. It checks report directories every 10 minutes while polling. **Refresh** checks immediately.
 
 The panel shows the verdict (🔴 Block / ⚠️ Needs work / ✅ LGTM), when the review was written, the summary section, and whether **the PR has new commits since the review**. That comes from front matter at the top of the report (`pr`, `repo`, `head_sha`, `verdict`, `reviewed_at`). Reports without front matter still show, with the verdict read from their 结论 (Verdict) section and the reviewed commit marked unknown. PRs without a report say *No AI review yet*.
 
@@ -122,15 +142,23 @@ Open PRs refresh every 60 seconds by default (configurable), background tabs fiv
 
 `owner/repo#123` or a URL pins a PR from anywhere. Repository-specific workflow — which checks count as CI, the comment commands, the quick labels — lives in `REPO_PROFILES` at the top of `app.js`. Repositories without a profile treat every check as CI and have no CI commands.
 
-## Run it
+## Run locally
 
-Open `index.html`, or serve the folder:
+From the repository root, serve the dashboard:
 
 ```bash
 python3 -m http.server 8080
 ```
 
-The included workflow publishes the dashboard assets to GitHub Pages on every push to `master`.
+Open `http://localhost:8080`.
+
+## Deploy to GitHub Pages
+
+1. Open **Settings → Pages** and choose **GitHub Actions** as the source.
+2. Push to `master` or run **Actions → Deploy GitHub Pages → Run workflow**. If your fork uses a different default branch, change the push trigger in [the Pages workflow](.github/workflows/pages.yml) to match.
+3. Open the URL shown in the deployment job. Pages packages `index.html`, `styles.css`, `app.js` and `.nojekyll`. The dashboard reads reports through the GitHub API.
+
+A new site address starts with its own browser storage. To move pinned PRs and preferences, use **Export to file** on the old site and **Import from file** on the new site, then connect your token.
 
 ## Tests
 
