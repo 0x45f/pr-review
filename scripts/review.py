@@ -28,7 +28,7 @@ def generate():
     repo = os.environ["REVIEW_REPO"]
     number = os.environ["REVIEW_PR"]
     head = os.environ["REVIEW_HEAD"].lower()
-    if not re.fullmatch(r"flagos/[a-z0-9_.-]+", repo, re.I) or repo.split("/")[1] in {".", ".."}:
+    if not re.fullmatch(r"(?:flagos-ai|flagopen)/[a-z0-9_.-]+", repo, re.I) or repo.split("/")[1] in {".", ".."}:
         raise ValueError("repo must be a FlagOS repository")
     if not re.fullmatch(r"[1-9][0-9]{0,9}", number):
         raise ValueError("pr must be a positive PR number")
@@ -39,6 +39,9 @@ def generate():
         raise ValueError("REVIEW_API_URL must be an HTTPS chat completions endpoint")
     path = f"/repos/{repo}/pulls/{number}"
     pr = json.loads(github(path))
+    canonical_repo = pr["base"]["repo"]["full_name"]
+    if not canonical_repo.lower().startswith("flagos-ai/"):
+        raise ValueError("PR must belong to the flagos-ai organization")
     if pr["head"]["sha"] != head:
         raise ValueError("PR head changed. Refresh the board and dispatch again.")
 
@@ -78,12 +81,12 @@ def generate():
     if json.loads(github(path))["head"]["sha"] != head:
         raise ValueError("PR head changed during review. Dispatch again for the new head.")
 
-    name = repo.split("/")[1].lower()
+    name = canonical_repo.split("/")[1].lower()
     output = Path("reports") / name / f"pr-{number}-review.md"
     output.parent.mkdir(parents=True, exist_ok=True)
     date = datetime.now(timezone.utc).isoformat(timespec="seconds")
     output.write_text(
-        f"---\nrepo: FlagOS/{name}\npr: {number}\nhead_sha: {head}\n"
+        f"---\nrepo: {canonical_repo}\npr: {number}\nhead_sha: {head}\n"
         f"verdict: {verdict}\nreviewed_at: {date}\n---\n\n{report.strip()}\n",
         encoding="utf-8",
     )

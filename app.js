@@ -2141,7 +2141,7 @@ async function dispatchReview(pr, repo) {
 }
 
 function reviewDispatchControls(pr) {
-  const isFlagOS = /^FlagOS\//i.test(pr.repo);
+  const isFlagOS = /^(?:flagos-ai|flagopen)\//i.test(pr.repo);
   const canRun = isFlagOS && pr.state === "OPEN" && /^[a-f0-9]{40}$/i.test(pr.headOid || "");
   const repo = state.prefs.reviewWorkflowRepo;
   const pending = reviewDispatches.has(pr.key);

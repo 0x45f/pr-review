@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       repo:
-        description: FlagOS/source-repo
+        description: flagos-ai/source-repo
         required: true
         type: string
       pr:

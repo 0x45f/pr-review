@@ -212,7 +212,7 @@ PR 详情的 **AI Review** 面板从 GitHub 读取 Markdown 报告。报告可�
 在 **Actions → FlagOS AI Review → Run workflow** 填写 `repo`、`pr`、完整 `head_sha`。报告会提交到当前仓库默认分支，对仓库读者可见。给每个目标仓库添加一个看板报告来源，然后刷新看板。
 
 ```text
-FlagOS repo-a | your-user/pr-review | reports/repo-a/pr-{number}-review.md | FlagOS/repo-a
+FlagOS repo-a | your-user/pr-review | reports/repo-a/pr-{number}-review.md | flagos-ai/repo-a
 ```
 
 

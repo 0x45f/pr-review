@@ -34,7 +34,7 @@ On the board, set **Settings → AI review workflow repository** to this reposit
 Reports are committed to the default branch under `reports/<source-repo>/pr-<number>-review.md`. Add a source in **Settings → AI review reports** for each FlagOS repository:
 
 ```text
-FlagOS repo-a | your-user/pr-review | reports/repo-a/pr-{number}-review.md | FlagOS/repo-a
+FlagOS repo-a | your-user/pr-review | reports/repo-a/pr-{number}-review.md | flagos-ai/repo-a
 ```
 
 Generated reports are visible to readers of this GitHub repository. GitHub Pages packages only the board assets.
