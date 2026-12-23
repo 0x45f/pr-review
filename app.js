@@ -405,7 +405,11 @@ async function rest(method, path, body, { raw = false } = {}) {
   } catch {
     /* non-JSON body */
   }
-  if (!response.ok) throw new Error(json?.message || `${response.status} ${response.statusText}`);
+  if (!response.ok) {
+    const error = new Error(json?.message || `${response.status} ${response.statusText}`);
+    error.status = response.status;
+    throw error;
+  }
   return json;
 }
 
@@ -814,7 +818,23 @@ async function refreshReviewIndex(source) {
   const [before, after] = name.split("{number}").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const pattern = new RegExp(`^${before}(\\d+)${after}$`);
   try {
-    const listing = await rest("GET", `/repos/${source.repo}/contents/${encodePath(sourceDir(source))}`);
+    const dir = sourceDir(source);
+    const endpoint = `/repos/${source.repo}/contents`;
+    let listing;
+    try {
+      listing = await rest("GET", dir ? `${endpoint}/${encodePath(dir)}` : endpoint);
+    } catch (error) {
+      if (error.status !== 404 || !dir) throw error;
+      try {
+        await rest("GET", endpoint);
+      } catch (accessError) {
+        if (accessError.status === 404) {
+          throw new Error("Repository contents unavailable. Check the repository name and the token’s Contents: read access.");
+        }
+        throw accessError;
+      }
+      listing = [];
+    }
     if (!Array.isArray(listing)) throw new Error(`${sourceDir(source) || "the path"} is not a directory`);
     const files = new Map();
     for (const item of listing) {

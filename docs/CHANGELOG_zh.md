@@ -9,6 +9,7 @@
 
 ## 2026-12-23
 
+- **修复**：AI Review 区分报告目录尚未创建和仓库内容无法读取（涉及文件：`app.js`、`index.html`、`README.md`、`docs/guide_zh.md`）。
 - **修复**：AI Review 识别 GitHub 组织 `flagos-ai` 和历史地址 `FlagOpen`，报告记录规范仓库名（涉及文件：`app.js`、`index.html`、`scripts/review.py`、`.github/workflows/ai-review.yml`、`README.md`、`docs/guide_zh.md`）。
 - **新功能**：FlagOS PR 的 AI Review 面板可触发工作流、打开运行记录，首次点击可进入设置，面板在 Latest comments 下方显示（涉及文件：`index.html`、`app.js`、`README.md`、`docs/guide_zh.md`、`docs/CHANGELOG_zh.md`）。
 - **新功能**：在当前仓库手动运行 FlagOS AI Review 工作流并保存报告，GitHub Pages 只打包看板资源（涉及文件：`.github/workflows/ai-review.yml`、`.github/workflows/pages.yml`、`scripts/review.py`、`reports/`、`README.md`、`docs/guide_zh.md`、`docs/CHANGELOG_zh.md`）。

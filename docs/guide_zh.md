@@ -215,6 +215,8 @@ PR 详情的 **AI Review** 面板从 GitHub 读取 Markdown 报告。报告可�
 FlagOS repo-a | your-user/pr-review | reports/repo-a/pr-{number}-review.md | flagos-ai/repo-a
 ```
 
+首次成功生成报告时会创建对应目录。若看板提示无法读取仓库内容，请核对报告仓库名和 Token 的 **Contents: read** 权限。
+
 
 ### 工作流程
 

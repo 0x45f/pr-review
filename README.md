@@ -37,6 +37,8 @@ Reports are committed to the default branch under `reports/<source-repo>/pr-<num
 FlagOS repo-a | your-user/pr-review | reports/repo-a/pr-{number}-review.md | flagos-ai/repo-a
 ```
 
+A report directory appears after its first successful run. If the board cannot read the repository contents, check the repository name and the token’s **Contents: read** access.
+
 Generated reports are visible to readers of this GitHub repository. GitHub Pages packages only the board assets.
 
 ### AI review reports
