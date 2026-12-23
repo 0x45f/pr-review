@@ -1,0 +1,11 @@
+%%{init: {"themeVariables": {"fontFamily": "Comic Sans MS, Comic Sans, Microsoft YaHei, PingFang SC, cursive", "background": "#f3f6fb"}}}%%
+flowchart LR
+    list[列出报告目录<br/>每 10 分钟一次] --> match[按文件名模板<br/>匹配 PR 号]
+    match --> raw[读取 Markdown 原文<br/>打开详情时]
+    raw --> parse[解析 front matter<br/>结论 / head_sha]
+    parse --> fresh{head_sha 等于<br/>PR 当前 head?}
+    fresh -- 是 --> panelOk[面板：覆盖最新 commit]
+    fresh -- 否 --> panelStale[面板：PR 有新提交]
+    raw -- 点 View full report --> render["GitHub /markdown<br/>渲染为 HTML"]
+    render --> sanitize[DOMParser 二次过滤<br/>去掉脚本和危险链接]
+    sanitize --> modal[弹窗：完整报告<br/>按需从 CDN 加载 mermaid 画图]
