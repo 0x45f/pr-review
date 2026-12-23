@@ -2,6 +2,8 @@
 import json
 import os
 import re
+from urllib.error import HTTPError
+from urllib.parse import urlsplit
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -24,6 +26,45 @@ def github(path, accept="application/vnd.github+json"):
     return request("https://api.github.com" + path, headers)
 
 
+def model_config():
+    url = os.getenv("MODEL_URL", "").strip()
+    model = os.getenv("MODEL_NAME", "").strip()
+    key = os.getenv("MODEL_KEY", "").strip()
+    endpoint = urlsplit(url)
+    if endpoint.scheme != "https" or not endpoint.hostname or not endpoint.path.endswith("/chat/completions"):
+        raise SystemExit("REVIEW_API_URL must be the full HTTPS Chat Completions endpoint ending in /chat/completions.")
+    if not model:
+        raise SystemExit("Set the REVIEW_MODEL repository variable.")
+    if not key:
+        raise SystemExit("Set the REVIEW_API_KEY repository secret.")
+    return url, model, key
+
+
+def model_request(url, model, key, messages):
+    try:
+        return json.loads(request(url, {
+            "Authorization": "Bearer " + key,
+            "Content-Type": "application/json",
+        }, {"model": model, "messages": messages}))
+    except HTTPError as error:
+        code = None
+        try:
+            details = json.loads(error.read(8192))
+            info = details.get("error") if isinstance(details, dict) else None
+            code = info.get("code") if isinstance(info, dict) else None
+        except (ValueError, OSError):
+            pass
+        hint = ""
+        if error.code == 404:
+            if code in ("model_not_found", "deployment_not_found", "DeploymentNotFound"):
+                hint = " Check that REVIEW_MODEL is available to REVIEW_API_KEY on this provider."
+            else:
+                hint = " Verify the provider’s full REVIEW_API_URL and that REVIEW_MODEL is available to REVIEW_API_KEY."
+        elif error.code in (401, 403):
+            hint = " Check REVIEW_API_KEY and its access to the configured model."
+        raise SystemExit(f"Model API returned HTTP {error.code}.{hint}") from None
+
+
 def generate():
     repo = os.environ["REVIEW_REPO"]
     number = os.environ["REVIEW_PR"]
@@ -34,9 +75,7 @@ def generate():
         raise ValueError("pr must be a positive PR number")
     if not re.fullmatch(r"[a-f0-9]{40}", head):
         raise ValueError("head_sha must be a full Git SHA")
-    model_url = os.environ["MODEL_URL"]
-    if not model_url.startswith("https://"):
-        raise ValueError("REVIEW_API_URL must be an HTTPS chat completions endpoint")
+    model_url, model_name, model_key = model_config()
     path = f"/repos/{repo}/pulls/{number}"
     pr = json.loads(github(path))
     canonical_repo = pr["base"]["repo"]["full_name"]
@@ -66,14 +105,10 @@ def generate():
         "starting with '## 1. 总结', followed by findings, CI evidence and an overall assessment. "
         "Do not claim tests were run or that unrelated CI failures were caused by this PR."
     )
-    result = json.loads(request(model_url, {
-        "Authorization": "Bearer " + os.environ["MODEL_KEY"],
-        "Content-Type": "application/json",
-    }, {
-        "model": os.environ["MODEL_NAME"],
-        "messages": [{"role": "system", "content": system},
-                     {"role": "user", "content": json.dumps(review_context, ensure_ascii=False)}],
-    }))
+    result = model_request(model_url, model_name, model_key, [
+        {"role": "system", "content": system},
+        {"role": "user", "content": json.dumps(review_context, ensure_ascii=False)},
+    ])
     verdict, _, report = result["choices"][0]["message"]["content"].strip().partition("\n")
     verdict = verdict.strip()
     if verdict not in {"block", "needs-work", "lgtm"} or not report.strip():
