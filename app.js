@@ -222,6 +222,7 @@ function loadUserState() {
     boardWidth: Number(prefs.boardWidth) || BOARD_WIDTH,
     defaultRepo: /^[\w.-]+\/[\w.-]+$/.test(prefs.defaultRepo || "") ? prefs.defaultRepo : DEFAULT_REPO,
     following: parseLogins(Array.isArray(prefs.following) ? prefs.following.join(" ") : ""),
+    reviewWorkflowRepo: /^[\w.-]+\/[\w.-]+$/.test(prefs.reviewWorkflowRepo || "") ? prefs.reviewWorkflowRepo : "",
     reviewSources: upgradeSources(cleanSources(prefs.reviewSources)) || DEFAULT_REVIEW_SOURCES.map((source) => ({ ...source }))
   };
 
@@ -2098,10 +2099,6 @@ function renderDetail(index) {
     comments.push(section);
   }
 
-  // With the side column on open PRs; above the comments once there is none.
-  const review = reviewPanel(pr);
-  if (review) (open ? side.unshift(review) : comments.unshift(review));
-
   if (primary.length) {
     blocks.push(el("div", { class: "detail-body" }, [
       el("div", { class: "detail-col" }, primary),
@@ -2109,7 +2106,7 @@ function renderDetail(index) {
     ]));
   }
   // Comments run the full width below, newest first.
-  blocks.push(...comments);
+  blocks.push(...comments, reviewPanel(pr));
 
   detail.replaceChildren(...blocks);
 }
@@ -2121,9 +2118,48 @@ function panel(title, children) {
 /* Sources are in priority order: show the first one with a report for this PR. A source
    still being listed blocks the ones after it, so a lower-priority report never flashes up
    first. Built from cached data only: the detail pane is rebuilt on every refresh. */
+const reviewDispatches = new Set();
+
+async function dispatchReview(pr, repo) {
+  if (reviewDispatches.has(pr.key)) return;
+  reviewDispatches.add(pr.key);
+  render();
+  try {
+    const { default_branch: ref } = await rest("GET", `/repos/${repo}`);
+    if (!ref) throw new Error("Could not resolve the workflow repository's default branch");
+    await rest("POST", `/repos/${repo}/actions/workflows/ai-review.yml/dispatches`, {
+      ref,
+      inputs: { repo: pr.repo, pr: String(pr.number), head_sha: pr.headOid }
+    });
+    toast("AI review requested. Check GitHub Actions for progress.");
+  } catch (error) {
+    toast(`Could not start AI review: ${error.message}`, "error");
+  } finally {
+    reviewDispatches.delete(pr.key);
+    render();
+  }
+}
+
+function reviewDispatchControls(pr) {
+  const isFlagOS = /^FlagOS\//i.test(pr.repo);
+  const canRun = isFlagOS && pr.state === "OPEN" && /^[a-f0-9]{40}$/i.test(pr.headOid || "");
+  const repo = state.prefs.reviewWorkflowRepo;
+  const pending = reviewDispatches.has(pr.key);
+  return el("div", { class: "btn-row" }, [
+    el("button", { class: "btn primary", disabled: pending || !canRun, onclick: () => repo ? dispatchReview(pr, repo) : openSettings(),
+      text: pending ? "Requesting AI review…" : "Run AI Review" }),
+    !canRun ? el("span", { class: "muted small", text: isFlagOS ? "Requires an open PR with a loaded head commit." : "This workflow supports PRs from the FlagOS organization." }) :
+      repo ? el("a", { href: `https://github.com/${repo}/actions/workflows/ai-review.yml`, target: "_blank",
+        rel: "noopener", class: "small", text: "Workflow runs ↗" }) :
+        el("span", { class: "muted small", text: "Set the workflow repository to get started." })
+  ]);
+}
+
 function reviewPanel(pr) {
   const sources = reviewSourcesFor(pr);
-  if (!sources.length) return null;
+  const controls = reviewDispatchControls(pr);
+  const reviewSection = (...children) => panel("AI Review", [controls, ...children]);
+  if (!sources.length) return reviewSection(el("p", { class: "muted small", text: "Add a report source in Settings to view generated reports here." }));
   const failures = [];
   for (const source of sources) {
     const index = state.reviewIndex.get(sourceKey(source));
@@ -2133,16 +2169,16 @@ function reviewPanel(pr) {
     ]));
     if (!index?.files) {
       if (index?.error) continue;
-      return panel("AI Review", [el("div", { class: "muted", text: "Checking for AI reviews…" })]);
+      return reviewSection(el("div", { class: "muted", text: "Checking for AI reviews…" }));
     }
     const file = index.files.get(pr.number);
-    if (file) return panel("AI Review", [...reviewBlock(pr, source, file, sources.length > 1), ...failures]);
+    if (file) return reviewSection(...reviewBlock(pr, source, file, sources.length > 1), ...failures);
   }
   const where = sources.flatMap((source, i) => [
     i ? ", " : null,
     el("a", { href: `https://github.com/${source.repo}/tree/HEAD/${encodePath(sourceDir(source))}`, target: "_blank", rel: "noopener", text: source.label })
   ]);
-  return panel("AI Review", [el("div", { class: "muted" }, ["No AI review yet · reports come from ", ...where]), ...failures]);
+  return reviewSection(el("div", { class: "muted" }, ["No AI review yet · reports come from ", ...where]), ...failures);
 }
 
 function reviewBlock(pr, source, file, labelled) {
@@ -2645,6 +2681,7 @@ function openSettings() {
   const interval = el("select", {}, [30, 60, 120, 300].map((seconds) => el("option", { value: seconds, selected: seconds === state.prefs.interval, text: seconds < 60 ? `${seconds} seconds` : `${seconds / 60} minute${seconds > 60 ? "s" : ""}` })));
   const notify = el("input", { type: "checkbox", checked: state.prefs.notify });
   const following = el("input", { type: "text", value: state.prefs.following.join(" "), placeholder: "usernames, separated by spaces", spellcheck: "false", onkeydown: (event) => event.key === "Enter" && save() });
+  const workflowRepo = el("input", { type: "text", value: state.prefs.reviewWorkflowRepo || "", placeholder: "owner/pr-review", spellcheck: "false" });
   const sources = el("textarea", {
     class: "sources-input",
     rows: 3,
@@ -2661,6 +2698,8 @@ function openSettings() {
   const save = async () => {
     const repo = repoInput.value.trim();
     if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return toast("Default repository must look like owner/name", "error");
+    const workflow = workflowRepo.value.trim();
+    if (workflow && !/^[\w.-]+\/[\w.-]+$/.test(workflow)) return toast("AI review workflow repository must look like owner/name", "error");
     const reviewSources = [];
     for (const line of sources.value.split("\n").map((item) => item.trim()).filter(Boolean)) {
       const [label, sourceRepo, path, prRepo = repo] = line.split("|").map((part) => part.trim());
@@ -2668,6 +2707,7 @@ function openSettings() {
       if (!source) return toast(`AI review source not understood: ${line}`, "error");
       reviewSources.push(source);
     }
+    state.prefs.reviewWorkflowRepo = workflow;
     state.prefs.reviewSources = reviewSources;
     state.prefs.defaultRepo = repo;
     state.prefs.interval = Number(interval.value);
@@ -2689,6 +2729,8 @@ function openSettings() {
     el("label", { class: "check-row" }, [notify, "Browser notification when CI finishes"]),
     el("label", { class: "field" }, ["Following", following]),
     el("p", { class: "muted small", text: "Their names are highlighted, and Add PRs gets a Following list." }),
+    el("label", { class: "field" }, ["AI review workflow repository", workflowRepo]),
+    el("p", { class: "muted small", text: "Repository containing ai-review.yml. Your token needs Actions write access to queue a review." }),
     el("label", { class: "field" }, ["AI review reports", sources]),
     el("p", { class: "muted small", text: "One source per line: Label | owner/repo | path with {number} in the file name | repo of the PRs it reviews (default: the default repository). Reports are read with your token and shown under AI Review in the PR detail. Order is priority: when several sources have a report for a PR, the first one is shown." }),
     el("div", { class: "field" }, [

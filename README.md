@@ -25,6 +25,20 @@ Upstream only follows the operating system's light/dark setting. This fork puts 
 - A small inline script in `index.html` applies the theme before the first paint, so a reload never flashes the light theme.
 - The saved board format is unchanged; boards from upstream load as they are.
 
+### FlagOS AI review generation
+
+In this repository, open **Actions → FlagOS AI Review → Run workflow** and provide the FlagOS repository, PR number and full head SHA. Set `REVIEW_API_KEY` as an Actions secret and `REVIEW_API_URL` (the full HTTPS Chat Completions endpoint) and `REVIEW_MODEL` as Actions variables. Private source repositories also need a read-only `FLAGOS_READ_TOKEN` secret.
+
+On the board, set **Settings → AI review workflow repository** to this repository using `owner/name`. Open a FlagOS PR and click **Run AI Review** in the AI Review panel below Latest comments. The GitHub token needs **Actions: write** access to the workflow repository. **Workflow runs** opens GitHub to track progress. Clicking **Run AI Review** before configuration opens Settings.
+
+Reports are committed to the default branch under `reports/<source-repo>/pr-<number>-review.md`. Add a source in **Settings → AI review reports** for each FlagOS repository:
+
+```text
+FlagOS repo-a | your-user/pr-review | reports/repo-a/pr-{number}-review.md | FlagOS/repo-a
+```
+
+Generated reports are visible to readers of this GitHub repository. GitHub Pages packages only the board assets.
+
 ### AI review reports
 
 Each PR's detail pane gets an **AI Review** panel showing a review report written outside Pingboard. Pingboard is a static page and cannot run an agent, so the workflow is:

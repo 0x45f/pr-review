@@ -201,7 +201,20 @@ Pingboard 是给 vLLM maintainer 用的 PR“看护”看板。
 
 ## 七、AI Review 报告
 
-PR 详情页里有一个 **AI Review** 面板，用来展示你在本地用 skill 生成的 review 报告。Pingboard 是纯静态页面，不能调用 agent，所以分成两步：报告在本地生成并推送到 GitHub，dashboard 再去读取。
+PR 详情的 **AI Review** 面板从 GitHub 读取 Markdown 报告。报告可以由本地 Skill 生成后推送，也可以由本仓库的 FlagOS 工作流生成。
+
+### 用 GitHub Actions 生成 FlagOS 报告
+
+在当前仓库的 **Settings → Secrets and variables → Actions** 添加 Secret `REVIEW_API_KEY`，以及 Variables `REVIEW_API_URL`（完整 HTTPS Chat Completions 地址）和 `REVIEW_MODEL`。私有源仓库还需要有读取权限的 Secret `FLAGOS_READ_TOKEN`。
+
+也可以在看板的 **Settings → AI review workflow repository** 填写当前仓库的 `owner/name`。打开 FlagOS PR，在右侧 Latest comments 下方的 **AI Review** 面板点击 **Run AI Review**，再通过 **Workflow runs** 查看进度。看板 Token 需要工作流仓库的 **Actions: write** 权限。首次点击 **Run AI Review** 时，如果尚未配置仓库，会打开设置。
+
+在 **Actions → FlagOS AI Review → Run workflow** 填写 `repo`、`pr`、完整 `head_sha`。报告会提交到当前仓库默认分支，对仓库读者可见。给每个目标仓库添加一个看板报告来源，然后刷新看板。
+
+```text
+FlagOS repo-a | your-user/pr-review | reports/repo-a/pr-{number}-review.md | FlagOS/repo-a
+```
+
 
 ### 工作流程
 

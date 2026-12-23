@@ -7,6 +7,11 @@
 
 ---
 
+## 2026-12-23
+
+- **新功能**：FlagOS PR 的 AI Review 面板可触发工作流、打开运行记录，首次点击可进入设置，面板在 Latest comments 下方显示（涉及文件：`index.html`、`app.js`、`README.md`、`docs/guide_zh.md`、`docs/CHANGELOG_zh.md`）。
+- **新功能**：在当前仓库手动运行 FlagOS AI Review 工作流并保存报告，GitHub Pages 只打包看板资源（涉及文件：`.github/workflows/ai-review.yml`、`.github/workflows/pages.yml`、`scripts/review.py`、`reports/`、`README.md`、`docs/guide_zh.md`、`docs/CHANGELOG_zh.md`）。
+
 ## 2026-11-26
 
 - **新功能**：AI Review 新增默认报告来源 `vllm-vit-cg-pr-review`（`shen-shanshan/vllm-dev-skills` 中 `skills/vllm-vit-cg-pr-review/outputs/pr-{number}-review.md`，review ViT / encoder CUDA graph 相关 PR），并让报告来源按顺序决定优先级：同一个 PR 在多个来源都有报告时，面板和 `i` 只展示排在最前面的那份（默认 ViT CG review 优先于 ROCm review），面板标题下标出来源；排在前面的来源还在加载时先显示加载中，不会先闪出低优先级报告；所有来源都没有报告时列出全部来源。
