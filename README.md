@@ -130,7 +130,7 @@ Open `index.html`, or serve the folder:
 python3 -m http.server 8080
 ```
 
-The included workflow publishes the folder to GitHub Pages on every push to `main`.
+The included workflow publishes the dashboard assets to GitHub Pages on every push to `master`.
 
 ## Tests
 

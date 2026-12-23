@@ -141,7 +141,7 @@ Pingboard 是给 vLLM maintainer 用的 PR“看护”看板。
    - **推一个提交**：往 `main` 推任意一个 commit 都会自动部署，例如：
 
      ```bash
-     git commit --allow-empty -m "Trigger Pages deploy" && git push origin main
+     git commit --allow-empty -m "Trigger Pages deploy" && git push origin master
      ```
 
 4. **打开网站**：workflow 跑完（约 1 分钟）后访问：
@@ -162,12 +162,12 @@ Pingboard 是给 vLLM maintainer 用的 PR“看护”看板。
 
 - **数据只存在当前浏览器里**：看板（钉住的 PR、分组、设置）保存在这个浏览器、这个域名的 `localStorage` 中。如果你以前在 mgoin 的站点或 `localhost` 上用过，数据不会自动带过来。可以在旧地址用 Settings → **Export to file** 导出，再到新站点 **Import from file** 导入。
 - **Token 不会泄露给站点**：GitHub Pages 只托管静态文件，Token 只从你的浏览器直接发往 `api.github.com`，不经过任何服务器。
-- **之后改代码**：每次 push 到 `main` 都会自动重新部署。
+- **之后改代码**：每次 push 到 `master` 都会自动重新部署。
 - **同步上游更新**：在仓库首页点 **Sync fork**，或者在本地执行：
 
   ```bash
   git remote add upstream https://github.com/mgoin/pingboard.git
-  git pull upstream main && git push origin main
+  git pull upstream main && git push origin master
   ```
 
 ---
